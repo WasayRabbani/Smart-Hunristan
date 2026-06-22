@@ -1,0 +1,10 @@
+http://localhost:3000/admin/ai-test
+
+
+Organizer1
+org1@gmail.com
+Org1@123
+
+Participant
+wasay31@gmail.com
+Wasay123@

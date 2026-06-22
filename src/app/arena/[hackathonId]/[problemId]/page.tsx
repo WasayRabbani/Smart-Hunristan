@@ -38,12 +38,12 @@ const LANGUAGES = [
   { id: "typescript", label: "TypeScript", monaco: "typescript", template: "import * as readline from 'readline';\nconst rl = readline.createInterface({ input: process.stdin });\nconst lines: string[] = [];\nrl.on('line', l => lines.push(l));\nrl.on('close', () => {\n    // Your code here\n});\n" },
 ];
 
-type TabType = "problem" | "submissions" | "discussion";
+type TabType = "problem" | "submissions" | "discussion" | "ai";
 
 interface RunResult { stdout?: string; stderr?: string; exitCode?: number; error?: string; }
 interface SubmitResult {
   verdict: string; score: number; passed: number; total: number;
-  ai?: { feedback?: string; score?: number; quality?: number; timeComplexity?: string; spaceComplexity?: string; suggestions?: string[]; gradedBy?: string; };
+  ai?: { feedback?: string; score?: number; quality?: number; timeComplexity?: string; spaceComplexity?: string; suggestions?: string[]; gradedBy?: string; verdict?: string; };
   error?: string;
 }
 
@@ -254,8 +254,10 @@ export default function ArenaPage() {
         fireConfetti();
         setTimeout(() => router.push(`/hackathons/${hackathonId}/leaderboard`), 3000);
       } else {
-        toast.error(`${data.verdict.replace(/_/g, " ")} — ${data.passed}/${data.total} passed`);
+        setTab("ai"); // Auto-switch to AI tab on non-accepted result
       }
+      // Always show AI tab if we got feedback
+      if (data.ai?.feedback) setTab("ai");
       const { data: newSubs } = await supabase.from("submissions").select("*").eq("user_id", userId).eq("problem_id", problemId).order("submitted_at", { ascending: false }).limit(20);
       if (newSubs) setSubmissions(newSubs);
       setAttemptedProblems(prev => new Set(Array.from(prev).concat(problemId)));
@@ -448,11 +450,11 @@ export default function ArenaPage() {
         {/* LEFT: Problem panel */}
         <div className="w-[46%] flex flex-col border-r border-border overflow-hidden">
           <div className="flex border-b border-border bg-surface/50 shrink-0">
-            {(["problem","submissions","discussion"] as TabType[]).map(t => (
+            {(["problem", "ai", "submissions", "discussion"] as TabType[]).map(t => (
               <button key={t} onClick={() => setTab(t)}
                 className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium capitalize transition-colors border-b-2 ${tab === t ? "border-accent text-accent" : "border-transparent text-muted hover:text-text"}`}>
-                {t === "problem" ? <BookOpen size={12} /> : t === "submissions" ? <Code2 size={12} /> : <MessageSquare size={12} />}
-                {t}
+                {t === "problem" ? <BookOpen size={12} /> : t === "submissions" ? <Code2 size={12} /> : t === "discussion" ? <MessageSquare size={12} /> : <Brain size={12} />}
+                {t === "ai" ? "AI Review" : t}
                 {t === "submissions" && submissions.length > 0 && <span className="ml-1 text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded-full">{submissions.length}</span>}
               </button>
             ))}
@@ -509,6 +511,71 @@ export default function ArenaPage() {
                     {s.error_message && <pre className="text-xs text-red-400 mt-2 bg-red-500/5 rounded p-2 whitespace-pre-wrap">{s.error_message}</pre>}
                   </div>
                 ))}
+              </div>
+            )}
+
+            {tab === "ai" && (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display font-bold text-lg flex items-center gap-2">
+                    <Brain className="text-accent2" size={20} /> AI Code Review
+                  </h2>
+                  <span className={`text-[10px] px-2 py-1 rounded-full ${submitResult?.ai?.gradedBy === "custom_model" ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-white/5 text-muted border border-white/10"}`}>
+                    {submitResult?.ai?.gradedBy === "custom_model" ? "Llama AI Connected" : "Local Fallback Mode"}
+                  </span>
+                </div>
+
+                {!submitResult?.ai?.feedback ? (
+                  <div className="text-center py-20 bg-surface/30 rounded-2xl border border-dashed border-border">
+                    <Code2 size={40} className="mx-auto mb-4 text-muted/20" />
+                    <p className="text-sm text-muted">Submit your code to see AI insights</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-surface border border-border rounded-xl p-4">
+                        <div className="text-[10px] text-muted uppercase tracking-wider mb-1 font-bold">AI Quality Score</div>
+                        <div className="text-3xl font-display font-bold text-accent">{submitResult.ai.score}/100</div>
+                      </div>
+                      <div className="bg-surface border border-border rounded-xl p-4">
+                        <div className="text-[10px] text-muted uppercase tracking-wider mb-1 font-bold">Category</div>
+                        <div className="text-sm font-bold text-accent2 uppercase mt-2">{submitResult.ai.verdict}</div>
+                      </div>
+                      <div className="bg-surface border border-border rounded-xl p-4">
+                        <div className="text-[10px] text-muted uppercase tracking-wider mb-1 font-bold">Time Complexity</div>
+                        <div className="text-sm font-mono text-green-400 mt-2">{submitResult.ai.timeComplexity}</div>
+                      </div>
+                      <div className="bg-surface border border-border rounded-xl p-4">
+                        <div className="text-[10px] text-muted uppercase tracking-wider mb-1 font-bold">Space Complexity</div>
+                        <div className="text-sm font-mono text-green-400 mt-2">{submitResult.ai.spaceComplexity}</div>
+                      </div>
+                    </div>
+
+                    <div className="bg-accent/5 border border-accent/10 rounded-2xl p-5 relative overflow-hidden">
+                      <div className="absolute top-0 right-0 p-4 opacity-5"><Brain size={80} /></div>
+                      <h4 className="text-xs font-bold text-accent uppercase tracking-widest mb-3 flex items-center gap-2">
+                        <MessageSquare size={14} /> Expert Analysis
+                      </h4>
+                      <p className="text-sm text-text leading-relaxed italic relative z-10">
+                        &quot;{submitResult.ai.feedback}&quot;
+                      </p>
+                    </div>
+
+                    {submitResult.ai.suggestions && submitResult.ai.suggestions.length > 0 && (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-bold text-muted uppercase tracking-widest">Recommendations</h4>
+                        <div className="space-y-2">
+                          {submitResult.ai.suggestions.map((s, i) => (
+                            <div key={i} className="flex gap-3 bg-surface/50 border border-border p-3 rounded-xl text-sm text-muted">
+                              <span className="text-accent font-bold">0{i+1}</span>
+                              {s}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -591,41 +658,6 @@ export default function ArenaPage() {
                       {runOutput.stderr && <pre className="font-mono text-xs whitespace-pre-wrap text-red-400 mt-1">{runOutput.stderr}</pre>}
                       {!runOutput.stdout && !runOutput.stderr && <span className="text-muted text-xs italic">No output</span>}
                     </>}
-              </div>
-            )}
-
-            {/* Submit result */}
-            {submitResult !== null && !submitResult.error && (
-              <div className="p-3 space-y-3">
-                <div className={`flex items-center justify-between p-3 rounded-xl border ${verdictColor(submitResult.verdict)}`}>
-                  <span className="font-display font-bold text-sm">
-                    {verdictIcon(submitResult.verdict)} {submitResult.verdict.replace(/_/g," ").toUpperCase()}
-                  </span>
-                  <div className="flex items-center gap-4 text-xs">
-                    <span>{submitResult.passed}/{submitResult.total} tests</span>
-                    <span className="font-mono font-bold">{submitResult.score} pts</span>
-                  </div>
-                </div>
-                {submitResult.ai?.feedback && (
-                  <div>
-                    <button onClick={() => setShowAI(!showAI)}
-                      className="flex items-center gap-2 text-xs text-accent2 hover:text-accent2/80 font-medium">
-                      <Brain size={12} /> AI Code Review <ChevronDown size={11} className={`transition-transform ${showAI ? "rotate-180" : ""}`} />
-                    </button>
-                    {showAI && (
-                      <div className="mt-2 bg-accent2/5 border border-accent2/15 rounded-xl p-3 space-y-2">
-                        <p className="text-xs text-muted leading-relaxed">{submitResult.ai.feedback}</p>
-                        {(submitResult.ai.timeComplexity || submitResult.ai.spaceComplexity) && (
-                          <div className="flex gap-4 text-xs">
-                            {submitResult.ai.timeComplexity && <span><span className="text-muted">Time: </span><span className="font-mono text-accent">{submitResult.ai.timeComplexity}</span></span>}
-                            {submitResult.ai.spaceComplexity && <span><span className="text-muted">Space: </span><span className="font-mono text-accent">{submitResult.ai.spaceComplexity}</span></span>}
-                          </div>
-                        )}
-                        {submitResult.ai.suggestions?.slice(0,3).map((s, i) => <p key={i} className="text-xs text-muted flex gap-1.5"><span className="text-accent2 shrink-0">•</span>{s}</p>)}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             )}
 

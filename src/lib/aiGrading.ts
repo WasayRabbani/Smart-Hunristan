@@ -25,12 +25,14 @@ export interface GradingInput {
 }
 
 export interface GradingResult {
-  aiScore: number;        // 0-100
-  feedback: string;       // human-readable review
-  codeQuality: number;    // 0-10
-  timeComplexity: string; // "O(n)", "O(n log n)", etc.
-  spaceComplexity: string;
-  suggestions: string[];  // list of improvement suggestions
+  aiScore: number;          // 0-100 overall
+  codeQuality?: number;     // 0-10 quality metric
+  feedback: string;         // human-readable review
+  timeComplexity: string;   // "O(n)", etc.
+  spaceComplexity: string;  // "O(1)", etc.
+  verdict: string;          // "CORRECT", "INEFFICIENT", etc.
+  status: string;           // "Passed", "Failed", etc.
+  suggestions: string[];
   plagiarismFlag: boolean;
   gradedBy: "custom_model" | "gemini" | "fallback";
 }
@@ -39,23 +41,50 @@ export async function gradeWithAI(input: GradingInput): Promise<GradingResult> {
   const customUrl = process.env.CUSTOM_AI_GRADER_URL;
   const customKey = process.env.CUSTOM_AI_GRADER_KEY;
 
-  // === SLOT 1: Your Custom AI Model ===
-  if (customUrl) {
+  // === SLOT 1: Your Custom Llama Model ===
+  const supportedByLlama = ["python", "java", "c", "cpp", "javascript"];
+  if (customUrl && supportedByLlama.includes(input.language.toLowerCase())) {
     try {
+      // EXACT MATCH WITH YOUR SERVER/TRAINING CODE
+      const JUDGE_SYSTEM = 'You are the official AI Judge for a competitive coding hackathon. Evaluate the submitted code for the given problem. Respond in strict JSON format only with fields: status, time_complexity, space_complexity, feedback, score.';
+      const userPrompt = `Problem: ${input.problemTitle}\nLanguage: ${input.language}\n\nSubmitted Code:\n${input.code}`;
+
       const res = await fetch(customUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(customKey ? { Authorization: `Bearer ${customKey}` } : {}),
         },
-        body: JSON.stringify(input),
+        body: JSON.stringify({
+          // If your server expects an OpenAI-style 'messages' array:
+          messages: [
+            { role: "system", content: JUDGE_SYSTEM },
+            { role: "user", content: userPrompt }
+          ],
+          // We also keep the old keys just in case your custom Flask/FastAPI server expects them directly:
+          problem: input.problemTitle,
+          code: input.code,
+          language: input.language
+        }),
         signal: AbortSignal.timeout(15000),
       });
-      if (!res.ok) throw new Error(`Custom grader returned ${res.status}`);
       const data = await res.json();
-      return { ...data, gradedBy: "custom_model" };
+      
+      // Map Llama names to our names based strictly on the model output
+      return {
+        aiScore: data.score ?? 0,
+        feedback: data.feedback ?? "",
+        timeComplexity: data.time_complexity ?? "N/A",
+        spaceComplexity: data.space_complexity ?? "N/A",
+        // The model returns 'category' (e.g. INEFFICIENT) and 'status' (e.g. Pass)
+        verdict: data.category ?? "UNKNOWN",
+        status: data.status === "Pass" ? "Passed" : "Failed",
+        suggestions: [], // Model wasn't trained to give line-by-line suggestions
+        plagiarismFlag: false,
+        gradedBy: "custom_model",
+      };
     } catch (err) {
-      console.warn("Custom AI grader failed, falling back to Gemini:", err);
+      console.warn("Llama grader failed, falling back to Gemini:", err);
     }
   }
 
@@ -110,9 +139,10 @@ Analyze this code and respond ONLY with a valid JSON object (no markdown):
   const passRate = input.testCasesTotal > 0 ? input.testCasesPassed / input.testCasesTotal : 0;
   return {
     aiScore: Math.round(passRate * 70 + (input.verdict === "accepted" ? 30 : 0)),
-    codeQuality: Math.round(passRate * 10),
-    timeComplexity: "Unknown",
-    spaceComplexity: "Unknown",
+    timeComplexity: "N/A",
+    spaceComplexity: "N/A",
+    verdict: input.verdict === "accepted" ? "CORRECT" : "WRONG",
+    status: input.verdict === "accepted" ? "pass" : "fail",
     feedback: input.verdict === "accepted"
       ? "All test cases passed. Great work!"
       : `${input.testCasesPassed} of ${input.testCasesTotal} test cases passed.`,

@@ -1,15 +1,10 @@
--- ================================================================
--- SMART HUNRISTAN HACKATHON PLATFORM — Database Schema v4
--- Run this ONCE in: Supabase Dashboard → SQL Editor → New Query
--- ================================================================
+
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
--- ================================================================
--- 1. PROFILES
--- ================================================================
-CREATE TABLE profiles (
+
+CREATE TABLE profiles (K
   id                    UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
   email                 TEXT NOT NULL UNIQUE,
   full_name             TEXT NOT NULL,
@@ -49,22 +44,19 @@ CREATE TABLE profiles (
   updated_at            TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ================================================================
--- 2. EMAIL VERIFICATION TOKENS
--- ================================================================
+
 CREATE TABLE email_verification_tokens (
   id              UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   user_id         UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
   token           TEXT NOT NULL UNIQUE,
   expires_at      TIMESTAMPTZ NOT NULL,
-  created_at      TIMESTAMPTZ DEFAULT NOW(),
-  INDEX idx_token (token),
-  INDEX idx_user_id (user_id)
+  created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ================================================================
--- 3. HACKATHONS
--- ================================================================
+CREATE INDEX idx_token ON email_verification_tokens(token);
+CREATE INDEX idx_user_id ON email_verification_tokens(user_id);
+
+
 CREATE TABLE hackathons (
   id                UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   organizer_id      UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
@@ -94,9 +86,7 @@ CREATE TABLE hackathons (
   updated_at        TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ================================================================
--- 4. REGISTRATIONS
--- ================================================================
+
 CREATE TABLE registrations (
   id                          UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   hackathon_id                UUID REFERENCES hackathons(id) ON DELETE CASCADE NOT NULL,
@@ -111,9 +101,7 @@ CREATE TABLE registrations (
   UNIQUE(hackathon_id, user_id)
 );
 
--- ================================================================
--- 5. TEAMS
--- ================================================================
+
 CREATE TABLE teams (
   id           UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   hackathon_id UUID REFERENCES hackathons(id) ON DELETE CASCADE NOT NULL,
@@ -133,9 +121,7 @@ CREATE TABLE team_members (
   UNIQUE(team_id, user_id)
 );
 
--- ================================================================
--- 6. PROBLEMS
--- ================================================================
+
 CREATE TABLE problems (
   id               UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   hackathon_id     UUID REFERENCES hackathons(id) ON DELETE CASCADE NOT NULL,
@@ -450,7 +436,7 @@ CREATE POLICY "test_cases_update" ON test_cases FOR UPDATE
     WHERE p.id = problem_id AND h.organizer_id = auth.uid()
   ));
 
--- Submissions: users see own; organizers see all in their events; admins see all
+
 CREATE POLICY "submissions_select" ON submissions FOR SELECT
   USING (
     user_id = auth.uid() OR

@@ -22,8 +22,7 @@ export async function sendEmailVerification(opts: EmailVerificationOptions) {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM, NEXT_PUBLIC_APP_URL } = process.env;
 
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    console.log("SMTP not configured — skipping email verification");
-    return;
+    throw new Error("SMTP_NOT_CONFIGURED: Missing email server credentials in .env");
   }
 
   const nodemailer = await import("nodemailer");
@@ -32,6 +31,7 @@ export async function sendEmailVerification(opts: EmailVerificationOptions) {
     port: parseInt(SMTP_PORT || "587"),
     secure: SMTP_PORT === "465",
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    tls: { rejectUnauthorized: false }
   });
 
   const appUrl = NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -71,8 +71,7 @@ export async function sendOrganizerDecisionEmail(opts: OrganizerDecisionEmailOpt
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM, NEXT_PUBLIC_APP_URL } = process.env;
 
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    console.log("SMTP not configured — skipping email");
-    return;
+    throw new Error("SMTP_NOT_CONFIGURED: Missing email server credentials in .env");
   }
 
   const nodemailer = await import("nodemailer");
@@ -82,6 +81,7 @@ export async function sendOrganizerDecisionEmail(opts: OrganizerDecisionEmailOpt
     port: parseInt(SMTP_PORT || "587"),
     secure: SMTP_PORT === "465",
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    tls: { rejectUnauthorized: false }
   });
 
   const appUrl = NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -147,6 +147,7 @@ export async function sendNotificationEmail(opts: {
     port: parseInt(process.env.SMTP_PORT || "587"),
     secure: process.env.SMTP_PORT === "465",
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    tls: { rejectUnauthorized: false }
   });
 
   await transporter.sendMail({

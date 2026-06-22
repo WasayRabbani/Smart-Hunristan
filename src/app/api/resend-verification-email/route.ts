@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { sendEmailVerification } from "@/lib/email";
 import { randomBytes } from "node:crypto";
 
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const supabase = await createClient();
+    const supabase = await createAdminClient();
 
     // Get user by email
     const { data: profile, error: profileError } = await supabase

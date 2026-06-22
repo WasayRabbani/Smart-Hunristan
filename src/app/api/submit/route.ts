@@ -151,7 +151,17 @@ export async function POST(request: NextRequest) {
     const score = Math.floor(baseScore * (1 - tabPenaltyPct));
 
     // AI Grading — non-blocking, skip if it fails
-    let aiResult: Awaited<ReturnType<typeof gradeWithAI>> = { feedback: null as any, aiScore: null as any, timeComplexity: null as any, spaceComplexity: null as any, codeQuality: null as any, suggestions: null as any, plagiarismFlag: false, gradedBy: "fallback" };
+    let aiResult: Awaited<ReturnType<typeof gradeWithAI>> = { 
+      feedback: "", 
+      aiScore: 0, 
+      timeComplexity: "N/A", 
+      spaceComplexity: "N/A", 
+      verdict: "PENDING",
+      status: "",
+      suggestions: [], 
+      plagiarismFlag: false, 
+      gradedBy: "fallback" 
+    };
     try {
       aiResult = await gradeWithAI({
         code, language,
@@ -183,7 +193,7 @@ export async function POST(request: NextRequest) {
       ai_score: aiResult.aiScore,
       ai_time_complexity: aiResult.timeComplexity,
       ai_space_complexity: aiResult.spaceComplexity,
-      ai_quality_score: aiResult.codeQuality,
+      ai_quality_score: aiResult.codeQuality ?? null,
       ai_suggestions: aiResult.suggestions,
       plagiarism_flag: aiResult.plagiarismFlag,
       error_message: errorMessage || null,
@@ -235,9 +245,9 @@ export async function POST(request: NextRequest) {
       ai: {
         feedback: aiResult.feedback,
         score: aiResult.aiScore,
-        quality: aiResult.codeQuality,
         timeComplexity: aiResult.timeComplexity,
         spaceComplexity: aiResult.spaceComplexity,
+        verdict: aiResult.verdict,
         suggestions: aiResult.suggestions,
         gradedBy: aiResult.gradedBy,
       },

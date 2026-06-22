@@ -8,11 +8,11 @@ const nextConfig = {
     ],
   },
   experimental: {
-    // Disable client-side router cache — without this Next.js caches pages
-    // for 30 seconds, causing deleted items to reappear after navigation
+    // Allow 30s cache for static pages, 5s for dynamic pages.
+    // This makes navigation feel instant after the first visit.
     staleTimes: {
-      dynamic: 0,
-      static: 0,
+      dynamic: 5,
+      static: 30,
     },
   },
 };

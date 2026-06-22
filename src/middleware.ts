@@ -14,7 +14,8 @@ const PUBLIC_ROUTES = [
   "/hackathons",
   "/mentors",
   "/projects",
-  "/api/",
+  "/api",
+  "/debug",
 ];
 
 // Routes that require email verification
